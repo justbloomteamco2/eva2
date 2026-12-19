@@ -9,7 +9,7 @@ const compat = new FlatCompat({
 const config = [
   ...compat.extends("next/core-web-vitals"),
   {
-    ignores: [".next/**", ".open-next/**", ".wrangler/**", "node_modules/**", "public/**"]
+    ignores: [".next/**", ".next-dev/**", ".next-admin-audit/**", ".open-next/**", ".wrangler/**", "node_modules/**", "public/**"]
   }
 ];
 
