@@ -141,78 +141,133 @@ export const creatorInterests = [
 
 export const instagramPosts = [
   {
+    slug: "royal-enfield-flying-flea-ride",
     title: "Flying Flea, by Royal Enfield",
     category: "Brand experience",
     location: "Bengaluru",
+    year: "2026",
     format: "Reel",
     image: "/images/instagram/flying-flea-ride-reel.jpg",
     alt: "Instagram Reel cover for Bardapure's Royal Enfield Flying Flea ride experience in Bengaluru",
     href: "https://www.instagram.com/sagar_bardapure_official/reel/DXHJQW0j90S/",
-    video: "/videos/bardapure-flying-flea.mp4"
+    enquiryCategory: "Brand partnership",
+    summary: "On-ground experiential ride showcase capturing Royal Enfield's Flying Flea launch energy across Bengaluru.",
+    challenge: "Translate the heritage and electric future of Flying Flea into kinetic short-form storytelling that felt authentic to riders.",
+    execution: "Our crew coordinated rider call times, tracked street motion sequences, and edited fast-turnaround Reels designed for organic shareability.",
+    deliverables: ["On-ground production", "Rider coordination", "Vertical Reels", "Event coverage"]
   },
   {
+    slug: "flying-flea-campaign",
     title: "Flying Flea campaign",
     category: "Brand activation",
     location: "Royal Enfield",
+    year: "2026",
     format: "Post",
     image: "/images/instagram/flying-flea-campaign.jpg",
     alt: "Bardapure Productions Instagram post about the Royal Enfield Flying Flea campaign",
-    href: "https://www.instagram.com/sagar_bardapure_official/p/DXOlvFfj2vI/"
+    href: "https://www.instagram.com/sagar_bardapure_official/p/DXOlvFfj2vI/",
+    enquiryCategory: "Brand partnership",
+    summary: "Multi-touchpoint brand activation and visual storytelling built around the Royal Enfield Flying Flea showcase.",
+    challenge: "Create cohesive visual assets across live activation moments and social channels without slowing down guest engagement.",
+    execution: "We paired crisp lifestyle photography with on-site creator support so every touchpoint remained visually aligned with the brand.",
+    deliverables: ["Campaign photography", "Brand activation support", "Social rollout assets"]
   },
   {
+    slug: "aprilia-campus-campaign-hyderabad",
     title: "Aprilia campus campaign",
     category: "Campus activation",
     location: "Hyderabad",
+    year: "2026",
     format: "Reel",
     image: "/images/instagram/aprilia-campus-campaign.jpg",
     alt: "Bardapure Productions Instagram post for an Aprilia campus campaign",
-    href: "https://www.instagram.com/sagar_bardapure_official/p/DWje7qiD0Kk/"
+    href: "https://www.instagram.com/sagar_bardapure_official/p/DWje7qiD0Kk/",
+    enquiryCategory: "Campus partnership",
+    summary: "High-energy college campus activation bringing Aprilia directly to young riders in Hyderabad.",
+    challenge: "Stand out on busy campus grounds and turn passive student footfall into genuine product curiosity.",
+    execution: "We ran interactive campus zones, managed local crew logistics, and captured student-first Reels right from the activation floor.",
+    deliverables: ["Campus setup", "Student engagement", "Reel recap", "On-ground staffing"]
   },
   {
+    slug: "tata-ipl-green-dot-ball",
     title: "Green Dot Ball",
     category: "Tata IPL",
     location: "Campaign",
+    year: "2026",
     format: "Post",
     image: "/images/instagram/tata-ipl-green-dot-ball.jpg",
     alt: "Bardapure Productions Instagram post announcing the Tata IPL Green Dot Ball campaign",
-    href: "https://www.instagram.com/bardapure_production_official/p/DV3DouQkwQE/"
+    href: "https://www.instagram.com/bardapure_production_official/p/DV3DouQkwQE/",
+    enquiryCategory: "Creator campaign",
+    summary: "Purpose-led campaign support amplifying the Tata IPL Green Dot Ball sustainability initiative.",
+    challenge: "Communicate a national sustainability message in a warm, accessible tone that resonated with local creators and audiences.",
+    execution: "Coordinated social announcements, creator participation, and clean visual storytelling aligned with tournament energy.",
+    deliverables: ["Campaign rollout", "Creator coordination", "Visual storytelling"]
   },
   {
+    slug: "aprilia-campus-experience",
     title: "Aprilia campus experience",
     category: "Campus activation",
     location: "Hyderabad",
+    year: "2026",
     format: "Post",
     image: "/images/instagram/aprilia-campus-test-ride.jpg",
     alt: "Bardapure Productions Instagram post for Aprilia campus branding and a test ride experience",
-    href: "https://www.instagram.com/sagar_bardapure_official/p/DV1U41HD4VE/"
+    href: "https://www.instagram.com/sagar_bardapure_official/p/DV1U41HD4VE/",
+    enquiryCategory: "Campus partnership",
+    summary: "Campus branding and hands-on test ride experience built for maximum student participation in Hyderabad.",
+    challenge: "Keep test-ride queues safe, organized, and exciting throughout a packed campus schedule.",
+    execution: "Handled branding placement, registration flow, rider briefing support, and live content documentation across the day.",
+    deliverables: ["Campus branding", "Test-ride coordination", "Live photography"]
   },
   {
+    slug: "air-force-station-events-bidar",
     title: "Air Force Station events",
     category: "Event management",
     location: "Bidar",
+    year: "2026",
     format: "Reel",
     image: "/images/instagram/indian-air-force-event.jpg",
     alt: "Instagram Reel cover for Bardapure Productions event management at Bidar Air Force Station",
     href: "https://www.instagram.com/sagar_bardapure_official/reel/DT78widDyu9/",
-    video: "/videos/bardapure-air-force-bidar.mp4"
+    video: "/videos/bardapure-air-force-bidar.mp4",
+    enquiryCategory: "Event production",
+    summary: "Full-scale event production and disciplined on-ground management delivered at Bidar Air Force Station.",
+    challenge: "Deliver seamless staging, hospitality, and visual coverage within strict operational protocols and timelines.",
+    execution: "Managed venue flow, crew coordination, audio-visual cues, and post-event video storytelling from briefing to wrap.",
+    deliverables: ["End-to-end event management", "Crew & vendor coordination", "Event recap film"]
   },
   {
+    slug: "ramleela-utsav-bidar",
     title: "Ramleela Utsav",
     category: "Event production",
     location: "Bidar",
+    year: "2025",
     format: "Reel",
     image: "/images/instagram/ramleela-event.jpg",
     alt: "Instagram Reel cover for the Ramleela Utsav Samiti event in Bidar",
-    href: "https://www.instagram.com/sagar_bardapure_official/reel/DSnA8LxDxBk/"
+    href: "https://www.instagram.com/sagar_bardapure_official/reel/DSnA8LxDxBk/",
+    enquiryCategory: "Event production",
+    summary: "Community festival production and crowd-first storytelling for Ramleela Utsav Samiti in Bidar.",
+    challenge: "Balance cultural reverence with large-scale live production and clear sightlines for thousands of attendees.",
+    execution: "Coordinated live stage management, visual documentation, and fast-cut highlight reels celebrating the community gathering.",
+    deliverables: ["Festival production", "Live stage support", "Highlight Reels"]
   },
   {
+    slug: "bidar-international-film-festival",
     title: "BIDAR International Film Festival",
     category: "Film & creators",
     location: "Bidar",
+    year: "2025",
     format: "Post",
     image: "/images/instagram/bidar-film-festival.jpg",
     alt: "Bardapure Productions Instagram post announcing the BIDAR International Reels Demonstration Film Festival",
-    href: "https://www.instagram.com/bardapure_production_official/p/DSJ_kz0E-_I/"
+    href: "https://www.instagram.com/bardapure_production_official/p/DSJ_kz0E-_I/",
+    enquiryCategory: "Film / production enquiry",
+    summary: "Bringing filmmakers, reel creators, and emerging talent together on one platform in Bidar.",
+    challenge: "Position a regional festival as a credible, welcoming stage for independent creators and short-form storytellers.",
+    execution: "Built festival branding, coordinated creator announcements, and shaped community participation across digital channels.",
+    deliverables: ["Festival identity", "Creator outreach", "Community programming"]
   },
 ];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Upload } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Eye, Pencil, Upload, X } from "lucide-react";
 import { creatorCategories, creatorInterests } from "../data/content";
 import { MAX_CREATOR_PHOTO_BYTES } from "../lib/upload-limits";
 import { useToast } from "./ToastProvider";
@@ -27,6 +27,8 @@ export default function CreatorRegistrationForm({ initialCategory = "", onCatego
   const notify = useToast();
   const [values, setValues] = useState({ ...emptyForm, category: initialCategory });
   const [photo, setPhoto] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
+  const [previewMode, setPreviewMode] = useState(false);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
 
@@ -35,6 +37,16 @@ export default function CreatorRegistrationForm({ initialCategory = "", onCatego
       ? previous
       : { ...previous, category: initialCategory });
   }, [initialCategory]);
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreviewUrl("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   function selectPhoto(event) {
     const selected = event.target.files?.[0] || null;
@@ -85,6 +97,7 @@ export default function CreatorRegistrationForm({ initialCategory = "", onCatego
       setValues(emptyForm);
       onCategoryChange?.("");
       setPhoto(null);
+      setPreviewMode(false);
       formElement.reset();
       setStatus("success");
       setMessage(result.notificationPending
@@ -101,13 +114,74 @@ export default function CreatorRegistrationForm({ initialCategory = "", onCatego
     }
   }
 
+  const hasPreviewDetails = Boolean(
+    values.name || values.city || values.category || values.skills || photoPreviewUrl
+  );
+
   return (
     <form className="creator-form" onSubmit={submit} aria-describedby="creator-form-status">
       <div className="creator-form__intro">
-        <h3>Job / creator <em>application.</em></h3>
-        <p>Share your profile once. We’ll keep it on file and contact you when a relevant opportunity comes up.</p>
+        <div>
+          <h3>Job / creator <em>application.</em></h3>
+          <p>Share your profile once. Preview how it looks before sending—we’ll keep it on file for relevant campaigns.</p>
+        </div>
+        <div className="creator-form__mode-toggle" role="group" aria-label="Form view mode">
+          <button
+            type="button"
+            className={!previewMode ? "is-active" : undefined}
+            aria-pressed={!previewMode}
+            onClick={() => setPreviewMode(false)}
+          >
+            <Pencil size={13} aria-hidden="true" /> Edit form
+          </button>
+          <button
+            type="button"
+            className={previewMode ? "is-active" : undefined}
+            aria-pressed={previewMode}
+            onClick={() => setPreviewMode(true)}
+          >
+            <Eye size={13} aria-hidden="true" /> Preview profile
+          </button>
+        </div>
       </div>
-      <div className="creator-form__grid">
+
+      {previewMode && (
+        <section className="creator-preview-card" aria-label="Creator profile preview">
+          <div className="creator-preview-card__photo">
+            {photoPreviewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoPreviewUrl} alt="Uploaded profile preview" />
+            ) : (
+              <span>{values.name ? values.name.trim().charAt(0).toUpperCase() : "B"}</span>
+            )}
+          </div>
+          <div className="creator-preview-card__body">
+            <span className="eyebrow">{values.category || "Category not selected"}</span>
+            <h4>{values.name || "Your name"}</h4>
+            <p className="creator-preview-card__meta">
+              {[values.city, values.age ? `${values.age} yrs` : "", values.audienceSize].filter(Boolean).join(" · ") || "Add your city, age, and audience size"}
+            </p>
+            {values.skills && <p><strong>Skills:</strong> {values.skills}</p>}
+            {values.languages && <p><strong>Languages:</strong> {values.languages}</p>}
+            <p className="creator-preview-card__links">
+              {values.instagram && <span>Instagram: {values.instagram}</span>}
+              {values.portfolio && <span>Portfolio: {values.portfolio}</span>}
+            </p>
+            {values.interests.length > 0 && (
+              <div className="creator-preview-card__tags">
+                {values.interests.map((interest) => <span key={interest}>{interest}</span>)}
+              </div>
+            )}
+            <p className="creator-preview-card__note">
+              {hasPreviewDetails
+                ? "Looks good? Click Submit & join below, or switch back to Edit form to adjust anything."
+                : "Fill in your details in Edit form to see your live profile card here."}
+            </p>
+          </div>
+        </section>
+      )}
+
+      <div className="creator-form__grid" hidden={previewMode}>
         <div className="creator-form__section-heading"><span>01 / The essentials</span><small>Required to create your profile</small></div>
         <label>Full name <span className="form-field__meta">Required</span><input required name="name" autoComplete="name" minLength={2} maxLength={100} value={values.name} onChange={update} /></label>
         <label>Phone number <span className="form-field__meta">Required</span><input required name="phone" type="tel" autoComplete="tel" inputMode="tel" pattern="[0-9+\(\) .\-]{8,20}" maxLength={20} placeholder="+91 12345 67890" value={values.phone} onChange={update} /></label>
@@ -120,14 +194,34 @@ export default function CreatorRegistrationForm({ initialCategory = "", onCatego
         <label>YouTube / portfolio link <span className="form-field__meta">Optional</span><input name="portfolio" type="url" placeholder="https://" maxLength={500} value={values.portfolio} onChange={update} /></label>
         <label>Audience size <span className="form-field__meta">Optional</span><input name="audienceSize" placeholder="e.g. 12k or just getting started" maxLength={80} value={values.audienceSize} onChange={update} /></label>
         <label>Languages <span className="form-field__meta">Required</span><input required name="languages" placeholder="e.g. Kannada, English, Hindi" maxLength={200} value={values.languages} onChange={update} /></label>
-        <label className="creator-form__wide">Skills <span className="form-field__meta">Required</span><input required name="skills" placeholder="What do you love to create?" maxLength={500} value={values.skills} onChange={update} /></label>
+        <label className="creator-form__wide">
+          Skills <span className="form-field__meta">Required · {values.skills.length}/500</span>
+          <input required name="skills" placeholder="What do you love to create?" maxLength={500} value={values.skills} onChange={update} />
+        </label>
         <label className="creator-form__upload creator-form__wide">
           <span>Profile photo <span className="form-field__meta">Required · JPG, PNG or WebP · Up to 5 MB</span></span>
-          <span className="creator-form__upload-control"><Upload size={17} /><span>{photo ? `${photo.name} · ${(photo.size / (1024 * 1024)).toFixed(1)} MB` : "Choose a clear photo of yourself"}</span></span>
+          <span className="creator-form__upload-control">
+            <Upload size={17} />
+            <span>{photo ? `${photo.name} · ${(photo.size / (1024 * 1024)).toFixed(1)} MB` : "Choose a clear photo of yourself"}</span>
+          </span>
           <input required name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo" onChange={selectPhoto} />
         </label>
+        {photoPreviewUrl && (
+          <div className="creator-upload-thumb creator-form__wide">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photoPreviewUrl} alt="Selected profile photo preview" />
+            <div>
+              <strong>Ready to upload</strong>
+              <span>{photo?.name}</span>
+            </div>
+            <button type="button" onClick={() => setPhoto(null)} aria-label="Remove selected photo">
+              <X size={15} />
+            </button>
+          </div>
+        )}
       </div>
-      <fieldset className="creator-interests">
+
+      <fieldset className="creator-interests" hidden={previewMode}>
         <legend>I’m interested in <span>Optional · Select all that apply</span></legend>
         <div className="creator-interests__options">
           {creatorInterests.map((interest) => (
@@ -138,10 +232,22 @@ export default function CreatorRegistrationForm({ initialCategory = "", onCatego
           ))}
         </div>
       </fieldset>
+
       <label className="honeypot" aria-hidden="true">Leave this field empty<input name="website" tabIndex={-1} autoComplete="off" value={values.website} onChange={update} /></label>
+
       <div className="creator-form__submit">
-        <button className="button-link button-link--dark" disabled={status === "sending"} type="submit"><span>{status === "sending" ? "Sending…" : "Submit & join"}</span><ArrowUpRight size={17} /></button>
-        <p id="creator-form-status" className={`creator-form__status creator-form__status--${status}`} role="status">{message}</p>
+        <button className="button-link button-link--dark" disabled={status === "sending"} type="submit">
+          <span>{status === "sending" ? "Sending…" : "Submit & join"}</span>
+          <ArrowUpRight size={17} />
+        </button>
+        {!previewMode && hasPreviewDetails && (
+          <button className="creator-preview-trigger" type="button" onClick={() => setPreviewMode(true)}>
+            <Eye size={14} aria-hidden="true" /> Preview before sending
+          </button>
+        )}
+        <p id="creator-form-status" className={`creator-form__status creator-form__status--${status}`} role="status">
+          {status === "success" && <CheckCircle2 size={14} aria-hidden="true" />} {message}
+        </p>
       </div>
       <p className="creator-form__privacy">Your details and profile photo are stored privately. They’re only for Bardapure’s team to consider creator opportunities.</p>
     </form>

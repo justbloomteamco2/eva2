@@ -2,6 +2,38 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 
+let unreachableUntil = 0;
+
+export function isSupabaseRecentlyUnreachable() {
+  return Date.now() < unreachableUntil;
+}
+
+export function isNetworkFetchError(error) {
+  const message = String(error?.message || error || "").toLowerCase();
+  return message.includes("fetch failed")
+    || message.includes("timeout")
+    || message.includes("aborted")
+    || message.includes("enotfound")
+    || message.includes("econnrefused")
+    || message.includes("network");
+}
+
+export function markSupabaseUnreachable(durationMs = 30_000) {
+  unreachableUntil = Date.now() + durationMs;
+}
+
+export function clearSupabaseUnreachable() {
+  unreachableUntil = 0;
+}
+
+function fetchWithTimeout(url, options = {}) {
+  const timeoutSignal = AbortSignal.timeout(4500);
+  const signal = options.signal && typeof AbortSignal.any === "function"
+    ? AbortSignal.any([options.signal, timeoutSignal])
+    : options.signal || timeoutSignal;
+  return fetch(url, { ...options, signal });
+}
+
 export function getSupabaseAdmin() {
   const url = process.env.SUPABASE_URL;
   const secretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -10,7 +42,8 @@ export function getSupabaseAdmin() {
   }
 
   return createClient(url, secretKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: fetchWithTimeout }
   });
 }
 

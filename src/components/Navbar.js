@@ -3,19 +3,30 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 
-const links = [
+const desktopLinks = [
   ["About", "/about"],
   ["Work", "/work"],
   ["Events", "/events"],
   ["Creators", "/creators"],
-  ["Feedback", "/feedback"],
+  ["Contact", "/contact"]
+];
+
+const mobileLinks = [
+  ["About", "/about"],
+  ["Work", "/work"],
+  ["Events", "/events"],
+  ["Creators", "/creators"],
   ["IFI", "/creators/ifi"],
+  ["Feedback", "/feedback"],
   ["Contact", "/contact"]
 ];
 
 export default function Navbar() {
+  const pathname = usePathname() || "";
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -49,6 +60,11 @@ export default function Navbar() {
     };
   }, []);
 
+  function isActive(href) {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  }
+
   return (
     <header className={`site-header site-header--global${scrolled ? " site-header--scrolled" : ""}${open ? " site-header--menu-open" : ""}`}>
       <Link className="wordmark" href="/" aria-label="Bardapure Productions home">
@@ -56,28 +72,38 @@ export default function Navbar() {
         <span className="wordmark__text"><span>BARDAPURE</span><span>PRODUCTIONS<sup>®</sup></span></span>
       </Link>
       <nav className="desktop-nav" aria-label="Main navigation">
-        {links.map(([label, href]) => (
-          <Link key={href} href={href}>{label}</Link>
+        {desktopLinks.map(([label, href]) => (
+          <Link
+            key={href}
+            href={href}
+            className={isActive(href) ? "is-active" : undefined}
+            aria-current={isActive(href) ? "page" : undefined}
+          >
+            {label}
+          </Link>
         ))}
       </nav>
-      <Link className="header-cta" href="/contact">Partner with us <span>↗</span></Link>
-      <button
-        className="menu-toggle"
-        type="button"
-        aria-label={open ? "Close menu" : "Open menu"}
-        aria-expanded={open}
-        aria-controls="mobile-menu"
-        onClick={() => setOpen(!open)}
-      >
-        {open ? <X /> : <Menu />}
-      </button>
+      <div className="header-actions">
+        <ThemeToggle />
+        <Link className="header-cta" href="/contact">Partner with us <span>↗</span></Link>
+        <button
+          className="menu-toggle"
+          type="button"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+      </div>
       <nav id="mobile-menu" className={`mobile-menu${open ? " is-open" : ""}`} aria-label="Mobile navigation" inert={!open}>
         <Link className="mobile-menu__brand" href="/" onClick={() => setOpen(false)} aria-label="Bardapure Productions home">
           <Image className="wordmark__logo" src="/images/bardapure-logo.png" alt="" width={42} height={42} />
           <span className="mobile-menu__brand-text"><span>BARDAPURE</span><span>PRODUCTIONS<sup>®</sup> / MENU</span></span>
         </Link>
         <div className="mobile-menu__links">
-          {links.map(([label, href], index) => (
+          {mobileLinks.map(([label, href], index) => (
             <Link key={href} href={href} style={{ "--item-index": index }} onClick={() => setOpen(false)}>
               <span>0{index + 1}</span>{label}<span aria-hidden="true">↗</span>
             </Link>

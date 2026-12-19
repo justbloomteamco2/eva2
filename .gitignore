@@ -6,6 +6,12 @@ out/
 !.env.example
 *.log
 
+# Next.js dev & local audit artifacts
+.next-dev/
+.next-admin-audit/
+.playwright-cli/
+*.tsbuildinfo
+
 # OpenNext
 .open-next
 

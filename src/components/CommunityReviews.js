@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Heart } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Heart, MessageSquare, PenLine, X } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
+import ThreeDTextReveal from "./ThreeDTextReveal";
 import { readApiResponse } from "../lib/client-api";
 import { getCommunityReviewPriority, rankCommunityReviews } from "../lib/community-review-ranking";
 
@@ -54,18 +56,73 @@ function mapRealtimeReply(row) {
   };
 }
 
+function SpringLikeButton({ liked, count, disabled, label, pulsing, onClick }) {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <motion.button
+      className={`community-note__like${liked ? " is-liked" : ""}`}
+      type="button"
+      aria-pressed={liked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      whileHover={reduceMotion || disabled ? undefined : { scale: 1.07 }}
+      whileTap={reduceMotion || disabled ? undefined : { scale: 0.86 }}
+      transition={{ type: "spring", stiffness: 520, damping: 18 }}
+    >
+      <span className="community-note__heart-wrap" aria-hidden="true">
+        <motion.span
+          className="community-note__heart"
+          animate={
+            reduceMotion
+              ? { scale: 1 }
+              : pulsing
+                ? { scale: [1, 1.48, 0.86, 1.16, 1], rotate: [0, -10, 8, -3, 0] }
+                : { scale: 1, rotate: 0 }
+          }
+          transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Heart size={15} fill={liked ? "currentColor" : "none"} />
+        </motion.span>
+        {!reduceMotion && pulsing && (
+          <motion.span
+            className="community-note__like-burst"
+            initial={{ scale: 0.55, opacity: 0.85 }}
+            animate={{ scale: 2.15, opacity: 0 }}
+            transition={{ duration: 0.52, ease: "easeOut" }}
+          />
+        )}
+      </span>
+      <motion.span
+        key={count}
+        className="community-note__like-count"
+        initial={reduceMotion ? false : { y: -5, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 460, damping: 24 }}
+      >
+        {count}
+      </motion.span>
+    </motion.button>
+  );
+}
+
 export default function CommunityReviews() {
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
   const priorityCategory = getCommunityReviewPriority(pathname || "");
   const [reviews, setReviews] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
   const [preferredCategory, setPreferredCategory] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [openReplyIds, setOpenReplyIds] = useState({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [pendingLikeId, setPendingLikeId] = useState("");
+  const [pulseLikeId, setPulseLikeId] = useState("");
   const [status, setStatus] = useState("");
-  const [liveStatus, setLiveStatus] = useState("Connecting to live reviews…");
+  const [liveStatus, setLiveStatus] = useState("Community notes");
   const [replyStatus, setReplyStatus] = useState({});
   const [pendingReplies, setPendingReplies] = useState({});
 
@@ -121,7 +178,10 @@ export default function CommunityReviews() {
       try {
         const response = await fetch("/api/community-reviews/realtime-config", { cache: "no-store" });
         const config = await readApiResponse(response);
-        if (!response.ok) throw new Error(config.error || "Live reviews are not configured.");
+        if (!response.ok || !config.enabled || !config.url || !config.key) {
+          if (!cancelled) setLiveStatus("Community notes");
+          return;
+        }
         if (cancelled) return;
 
         supabase = createClient(config.url, config.key);
@@ -182,12 +242,11 @@ export default function CommunityReviews() {
           .subscribe((channelStatus) => {
             if (channelStatus === "SUBSCRIBED") setLiveStatus("Live");
             if (channelStatus === "CHANNEL_ERROR" || channelStatus === "TIMED_OUT") {
-              setLiveStatus("Live updates unavailable — refresh to reconnect.");
+              setLiveStatus("Community notes");
             }
           });
-      } catch (error) {
-        console.error("Community review live updates could not be started:", error.message);
-        if (!cancelled) setLiveStatus("Live updates unavailable — refresh to reconnect.");
+      } catch {
+        if (!cancelled) setLiveStatus("Community notes");
       }
     }
     subscribeToLiveChanges();
@@ -205,6 +264,13 @@ export default function CommunityReviews() {
       preferredCategory: activeCategory === "All" ? preferredCategory : ""
     }
   ).slice(0, 6), [activeCategory, preferredCategory, priorityCategory, reviews]);
+
+  function toggleReplyDrawer(reviewId) {
+    setOpenReplyIds((current) => ({
+      ...current,
+      [reviewId]: !current[reviewId]
+    }));
+  }
 
   async function submitReview(event) {
     event.preventDefault();
@@ -251,7 +317,8 @@ export default function CommunityReviews() {
       } catch (error) {
         console.error("Community review preference could not be saved:", error);
       }
-      setStatus("Thanks for sharing — your review is now at the top.");
+      setStatus("Thanks for sharing — your note is now live.");
+      setComposerOpen(false);
       form.reset();
     } catch (error) {
       setReviews((current) => current.filter((item) => item.id !== optimisticReview.id));
@@ -320,6 +387,11 @@ export default function CommunityReviews() {
 
   async function likeReview(review) {
     if (likedIds.includes(review.id) || pendingLikeId) return;
+    setPulseLikeId(review.id);
+    window.setTimeout(() => {
+      setPulseLikeId((current) => (current === review.id ? "" : current));
+    }, 620);
+
     setPendingLikeId(review.id);
     setStatus("");
     try {
@@ -349,104 +421,172 @@ export default function CommunityReviews() {
 
   return (
     <section className="testimonials section-pad community-reviews" id="community-reviews" aria-labelledby="community-reviews-title">
-      <div className="route-heading">
-        <div>
-          <span className="eyebrow">The community / In their words</span>
-          <h2 id="community-reviews-title">Notes from people<br /><em>we’ve worked with.</em></h2>
-          <p className="community-reviews__live" aria-live="polite"><span className={liveStatus === "Live" ? "is-live" : ""} />{liveStatus}</p>
-        </div>
-      </div>
-      <p className="community-reviews__notice">Initial entries are illustrative examples, not verified customer testimonials. New reviews and likes are shared with the community; category preferences are saved in this browser.</p>
-      <form className="community-review-form" onSubmit={submitReview}>
-        <h3>Share your experience</h3>
-        <div className="community-review-form__fields">
-          <label>Your name<input required name="name" minLength={2} maxLength={80} autoComplete="name" /></label>
-          <label>City<input required name="city" minLength={2} maxLength={80} autoComplete="address-level2" /></label>
-          <label>What is it about?<select name="category" defaultValue="Community">
-            <option>Community</option>
-            <option>Photography</option>
-            <option>Events</option>
-            <option>Talent</option>
-          </select></label>
-          <label className="community-review-form__wide">Your review<textarea required name="review" minLength={5} maxLength={500} rows={3} /></label>
-        </div>
-        <button className="button button--dark community-review-form__submit" type="submit" disabled={submitting}>
-          {submitting ? "Posting…" : "Post review"}
-        </button>
-        <p className="community-review-form__status" aria-live="polite">{status}</p>
-      </form>
-      <div className="community-review-feed">
-        <div className="community-review-feed__heading">
-          <h3>Community comments</h3>
-          <span>{sortedReviews.length} {sortedReviews.length === 1 ? "review" : "reviews"}</span>
-        </div>
-        <div className="community-review-filters" role="group" aria-label="Filter reviews by category">
-          {reviewCategories.map((category) => (
-            <button
-              className={activeCategory === category ? "is-active" : ""}
-              key={category}
-              type="button"
-              aria-pressed={activeCategory === category}
-              onClick={() => setActiveCategory(category)}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="community-notes community-notes--feed" aria-live="polite">
-        {loading && <p className="community-reviews__loading">Loading community reviews…</p>}
-        {!loading && sortedReviews.map((review) => (
-          <article className="community-note community-note--feed" key={review.id}>
-            <div className="community-note__avatar" aria-hidden="true">{review.name.trim().charAt(0).toUpperCase()}</div>
-            <div className="community-note__content">
-              <div className="community-note__byline">
-                <strong>{review.name}</strong>
-                <span>{review.city}</span>
-                <span aria-hidden="true">·</span>
-                <time dateTime={review.createdAt}>{formatReviewTime(review)}</time>
-                {review.isSample && <span className="community-note__illustrative">Illustrative</span>}
-              </div>
-              <blockquote>{review.quote}</blockquote>
-              <span className="community-note__category">{review.category}</span>
-              {review.replies?.length > 0 && (
-                <div className="community-note__replies" aria-label="Replies">
-                  {review.replies.map((reply) => (
-                    <div className="community-note__reply" key={reply.id}>
-                      <div className="community-note__reply-avatar" aria-hidden="true">{reply.name.charAt(0).toUpperCase()}</div>
-                      <div>
-                        <p><strong>{reply.name}</strong>{reply.optimistic && <span> · Sending…</span>}</p>
-                        <span>{reply.replyText}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <form className="community-note__reply-form" onSubmit={(event) => submitReply(event, review)}>
-                <input required name="replyName" minLength={2} maxLength={80} aria-label="Your name for reply" placeholder="Your name" />
-                <textarea required name="replyText" minLength={2} maxLength={500} rows={2} aria-label="Write a reply" placeholder="Write a reply…" />
-                <button type="submit" disabled={Boolean(pendingReplies[review.id])}>
-                  {pendingReplies[review.id] ? "Sending…" : "Reply"}
-                </button>
-                <span className="community-note__reply-status" aria-live="polite">{replyStatus[review.id]}</span>
-              </form>
+      <div className="community-shell">
+        <div className="community-header">
+          <div className="community-header__copy">
+            <div className="community-header__meta">
+              <span className="eyebrow">Community / In their words</span>
+              <span className="community-reviews__live" aria-live="polite">
+                <span className={liveStatus === "Live" ? "is-live" : ""} />
+                {liveStatus}
+              </span>
             </div>
-            <button
-              className={`community-note__like${likedIds.includes(review.id) ? " is-liked" : ""}`}
-              type="button"
-              aria-pressed={likedIds.includes(review.id)}
-              aria-label={`${likedIds.includes(review.id) ? "Liked" : "Like"} ${review.name}'s review`}
-              disabled={likedIds.includes(review.id) || Boolean(pendingLikeId)}
-              onClick={() => likeReview(review)}
+            <ThreeDTextReveal
+              as="h2"
+              id="community-reviews-title"
+              className="community-header__title"
+              lines={["Notes from people", { text: "we’ve worked with.", italic: true }]}
+            />
+          </div>
+          <button
+            type="button"
+            className={`community-compose-toggle${composerOpen ? " is-open" : ""}`}
+            aria-expanded={composerOpen}
+            aria-controls="community-composer-panel"
+            onClick={() => setComposerOpen((open) => !open)}
+          >
+            {composerOpen ? <X size={14} aria-hidden="true" /> : <PenLine size={14} aria-hidden="true" />}
+            <span>{composerOpen ? "Close" : "Share a note"}</span>
+          </button>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {composerOpen && (
+            <motion.form
+              id="community-composer-panel"
+              className="community-review-form community-review-form--compact"
+              onSubmit={submitReview}
+              initial={reduceMotion ? false : { opacity: 0, height: 0, marginTop: 0 }}
+              animate={{ opacity: 1, height: "auto", marginTop: 20 }}
+              exit={reduceMotion ? undefined : { opacity: 0, height: 0, marginTop: 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Heart size={16} fill={likedIds.includes(review.id) ? "currentColor" : "none"} />
-              <span>{review.likes}</span>
-            </button>
-          </article>
-        ))}
-        {!loading && sortedReviews.length === 0 && (
-          <p className="community-reviews__empty">No reviews in this category yet. Choose another filter or share your experience.</p>
-        )}
+              <div className="community-review-form__fields">
+                <label>Your name<input required name="name" minLength={2} maxLength={80} autoComplete="name" placeholder="Full name" /></label>
+                <label>City<input required name="city" minLength={2} maxLength={80} autoComplete="address-level2" placeholder="Bidar, Bengaluru…" /></label>
+                <label>Category<select name="category" defaultValue="Community">
+                  <option>Community</option>
+                  <option>Photography</option>
+                  <option>Events</option>
+                  <option>Talent</option>
+                </select></label>
+                <label className="community-review-form__wide">Your note<textarea required name="review" minLength={5} maxLength={500} rows={2} placeholder="Share a quick moment from working with Bardapure…" /></label>
+              </div>
+              <div className="community-review-form__bar">
+                <span className="community-reviews__notice">Initial entries are illustrative; new notes and likes are shared live.</span>
+                <button className="button button--dark community-review-form__submit" type="submit" disabled={submitting}>
+                  {submitting ? "Posting…" : "Post note"}
+                </button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
+
+        {status && <p className="community-review-form__status" aria-live="polite">{status}</p>}
+
+        <div className="community-toolbar">
+          <div className="community-review-filters" role="group" aria-label="Filter reviews by category">
+            {reviewCategories.map((category) => (
+              <button
+                className={activeCategory === category ? "is-active" : ""}
+                key={category}
+                type="button"
+                aria-pressed={activeCategory === category}
+                onClick={() => setActiveCategory(category)}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+          <span className="community-toolbar__count">
+            {sortedReviews.length} {sortedReviews.length === 1 ? "note" : "notes"}
+          </span>
+        </div>
+
+        <div className="community-notes-grid" aria-live="polite">
+          {loading && <p className="community-reviews__loading">Loading community notes…</p>}
+          {!loading && sortedReviews.map((review) => {
+            const isLiked = likedIds.includes(review.id);
+            const replyCount = review.replies?.length || 0;
+            const repliesOpen = Boolean(openReplyIds[review.id]);
+            return (
+              <article className="community-card" key={review.id}>
+                <header className="community-card__head">
+                  <div className="community-note__avatar" aria-hidden="true">{review.name.trim().charAt(0).toUpperCase()}</div>
+                  <div className="community-note__byline">
+                    <strong>{review.name}</strong>
+                    <span>{review.city} · <time dateTime={review.createdAt}>{formatReviewTime(review)}</time></span>
+                  </div>
+                  <span className="community-card__tag">{review.category}</span>
+                </header>
+
+                <blockquote className="community-card__quote">{review.quote}</blockquote>
+
+                <footer className="community-card__foot">
+                  <div className="community-card__actions">
+                    <SpringLikeButton
+                      liked={isLiked}
+                      count={review.likes}
+                      disabled={isLiked || Boolean(pendingLikeId)}
+                      label={`${isLiked ? "Liked" : "Like"} ${review.name}'s note`}
+                      pulsing={pulseLikeId === review.id}
+                      onClick={() => likeReview(review)}
+                    />
+                    <button
+                      type="button"
+                      className={`community-card__reply-toggle${repliesOpen ? " is-open" : ""}`}
+                      aria-expanded={repliesOpen}
+                      onClick={() => toggleReplyDrawer(review.id)}
+                    >
+                      <MessageSquare size={14} aria-hidden="true" />
+                      <span>{replyCount > 0 ? `${replyCount} ${replyCount === 1 ? "reply" : "replies"}` : "Reply"}</span>
+                    </button>
+                  </div>
+                  {review.isSample && <span className="community-note__illustrative">Illustrative</span>}
+                </footer>
+
+                <AnimatePresence initial={false}>
+                  {repliesOpen && (
+                    <motion.div
+                      className="community-card__thread"
+                      initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      {replyCount > 0 && (
+                        <div className="community-note__replies" aria-label="Replies">
+                          {review.replies.map((reply) => (
+                            <div className="community-note__reply" key={reply.id}>
+                              <div className="community-note__reply-avatar" aria-hidden="true">{reply.name.charAt(0).toUpperCase()}</div>
+                              <div>
+                                <p><strong>{reply.name}</strong>{reply.optimistic && <span> · Sending…</span>}</p>
+                                <span>{reply.replyText}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <form className="community-note__reply-form" onSubmit={(event) => submitReply(event, review)}>
+                        <input required name="replyName" minLength={2} maxLength={80} aria-label="Your name for reply" placeholder="Your name" />
+                        <input required name="replyText" minLength={2} maxLength={500} aria-label="Write a reply" placeholder="Write a reply…" />
+                        <button type="submit" disabled={Boolean(pendingReplies[review.id])}>
+                          {pendingReplies[review.id] ? "…" : "Send"}
+                        </button>
+                        {replyStatus[review.id] && (
+                          <span className="community-note__reply-status" aria-live="polite">{replyStatus[review.id]}</span>
+                        )}
+                      </form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </article>
+            );
+          })}
+          {!loading && sortedReviews.length === 0 && (
+            <p className="community-reviews__empty">No notes in this category yet. Click &ldquo;Share a note&rdquo; above to add the first one.</p>
+          )}
+        </div>
       </div>
     </section>
   );

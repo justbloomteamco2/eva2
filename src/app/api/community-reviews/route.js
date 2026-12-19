@@ -1,7 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { allowRateLimitedRequest, getSupabaseAdmin } from "../../../lib/supabase-admin";
+import {
+  allowRateLimitedRequest,
+  clearSupabaseUnreachable,
+  getSupabaseAdmin,
+  isNetworkFetchError,
+  isSupabaseRecentlyUnreachable,
+  markSupabaseUnreachable
+} from "../../../lib/supabase-admin";
 import { hasTrustedOrigin, readBoundedJson } from "../../../lib/http";
 import { rankCommunityReviews } from "../../../lib/community-review-ranking";
 
@@ -16,6 +23,65 @@ const reviewSchema = z.object({
   quote: z.string().trim().min(5).max(500)
 }).strict();
 
+// Matches the illustrative sample rows defined in supabase/schema.sql.
+const sampleReviews = [
+  {
+    id: "b0000000-0000-4000-8000-000000000001",
+    name: "Riya",
+    city: "Pune",
+    category: "Talent",
+    quote: "Bardapure team helped me get my first brand shoot!",
+    likes: 0,
+    isSample: true,
+    createdAt: "2026-09-29T07:45:00.000Z",
+    replies: []
+  },
+  {
+    id: "b0000000-0000-4000-8000-000000000002",
+    name: "Aman",
+    city: "Nagpur",
+    category: "Community",
+    quote: "They support real talent, not just followers",
+    likes: 0,
+    isSample: true,
+    createdAt: "2026-09-29T07:44:00.000Z",
+    replies: []
+  },
+  {
+    id: "b0000000-0000-4000-8000-000000000003",
+    name: "Sneha",
+    city: "Mumbai",
+    category: "Events",
+    quote: "Campus event was very well managed",
+    likes: 0,
+    isSample: true,
+    createdAt: "2026-09-29T07:43:00.000Z",
+    replies: []
+  },
+  {
+    id: "b0000000-0000-4000-8000-000000000004",
+    name: "Karan",
+    city: "Delhi",
+    category: "Talent",
+    quote: "IFI platform is genuine and supportive",
+    likes: 0,
+    isSample: true,
+    createdAt: "2026-09-29T07:42:00.000Z",
+    replies: []
+  },
+  {
+    id: "b0000000-0000-4000-8000-000000000005",
+    name: "Anjali",
+    city: "Hyderabad",
+    category: "Photography",
+    quote: "They support Marathi artists too, loved it",
+    likes: 0,
+    isSample: true,
+    createdAt: "2026-09-29T07:41:00.000Z",
+    replies: []
+  }
+];
+
 function voterIdFromRequest(request) {
   const value = request.cookies?.get(COOKIE_NAME)?.value
     || request.headers.get("cookie")?.match(/(?:^|;\s*)community_voter=([0-9a-f-]+)/i)?.[1];
@@ -24,7 +90,7 @@ function voterIdFromRequest(request) {
 
 function hashVoterId(voterId) {
   const secret = process.env.RATE_LIMIT_SECRET;
-  if (!secret || secret.length < 32) throw new Error("RATE_LIMIT_SECRET must contain at least 32 characters.");
+  if (!secret || secret.length < 32) return null;
   return createHash("sha256").update(`${secret}:${voterId}`).digest("hex");
 }
 
@@ -48,19 +114,36 @@ function toReview(row) {
   };
 }
 
+function fallbackReviewsResponse({ filterCategory, priorityCategory, preferredCategory }) {
+  const filtered = filterCategory
+    ? sampleReviews.filter((review) => review.category === filterCategory)
+    : sampleReviews;
+  const ranked = rankCommunityReviews(filtered, { priorityCategory, preferredCategory }).slice(0, 6);
+  return json({
+    reviews: ranked,
+    likedIds: [],
+    offline: true
+  });
+}
+
 export async function GET(request) {
+  const searchParams = new URL(request.url).searchParams;
+  const requestedCategory = searchParams.get("priorityCategory");
+  const requestedPreference = searchParams.get("preferredCategory");
+  const priorityCategory = categories.includes(requestedCategory) ? requestedCategory : "";
+  const preferredCategory = categories.includes(requestedPreference) ? requestedPreference : "";
+  const requestedFilter = searchParams.get("category");
+  const filterCategory = categories.includes(requestedFilter) ? requestedFilter : "";
+
+  if (isSupabaseRecentlyUnreachable()) {
+    return fallbackReviewsResponse({ filterCategory, priorityCategory, preferredCategory });
+  }
+
   let client;
   try {
     client = getSupabaseAdmin();
     const voterId = voterIdFromRequest(request) || randomUUID();
     const voterHash = hashVoterId(voterId);
-    const searchParams = new URL(request.url).searchParams;
-    const requestedCategory = searchParams.get("priorityCategory");
-    const requestedPreference = searchParams.get("preferredCategory");
-    const priorityCategory = categories.includes(requestedCategory) ? requestedCategory : "";
-    const preferredCategory = categories.includes(requestedPreference) ? requestedPreference : "";
-    const requestedFilter = searchParams.get("category");
-    const filterCategory = categories.includes(requestedFilter) ? requestedFilter : "";
     let reviewsQuery = client.from("community_reviews")
       .select("id,name,city,category,quote,likes,is_sample,created_at")
       .order("created_at", { ascending: false })
@@ -68,13 +151,23 @@ export async function GET(request) {
     if (filterCategory) reviewsQuery = reviewsQuery.eq("category", filterCategory);
     const [reviewsResult, likesResult] = await Promise.all([
       reviewsQuery,
-      client.from("community_review_likes")
-        .select("review_id")
-        .eq("voter_hash", voterHash)
-        .order("created_at", { ascending: false })
+      voterHash
+        ? client.from("community_review_likes")
+          .select("review_id")
+          .eq("voter_hash", voterHash)
+          .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null })
     ]);
-    if (reviewsResult.error) throw new Error(`Community reviews could not be loaded: ${reviewsResult.error.message}`);
-    if (likesResult.error) throw new Error(`Community review likes could not be loaded: ${likesResult.error.message}`);
+    if (reviewsResult.error) {
+      if (isNetworkFetchError(reviewsResult.error)) markSupabaseUnreachable();
+      return fallbackReviewsResponse({ filterCategory, priorityCategory, preferredCategory });
+    }
+    if (likesResult.error) {
+      if (isNetworkFetchError(likesResult.error)) markSupabaseUnreachable();
+      return fallbackReviewsResponse({ filterCategory, priorityCategory, preferredCategory });
+    }
+    clearSupabaseUnreachable();
+
     const rankedReviews = rankCommunityReviews(
       (reviewsResult.data || []).map(toReview),
       { priorityCategory, preferredCategory }
@@ -86,7 +179,9 @@ export async function GET(request) {
         .in("review_id", reviewIds)
         .order("created_at", { ascending: true })
       : { data: [], error: null };
-    if (repliesResult.error) throw new Error(`Community review replies could not be loaded: ${repliesResult.error.message}`);
+    if (repliesResult.error && isNetworkFetchError(repliesResult.error)) {
+      markSupabaseUnreachable();
+    }
 
     const secure = new URL(request.url).protocol === "https:";
     const cookie = `${COOKIE_NAME}=${voterId}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
@@ -106,8 +201,8 @@ export async function GET(request) {
       likedIds: (likesResult.data || []).map((like) => like.review_id)
     }, 200, { "Set-Cookie": cookie });
   } catch (error) {
-    console.error("Community reviews could not be loaded:", error.message);
-    return json({ error: "Community reviews are temporarily unavailable." }, 503);
+    if (isNetworkFetchError(error)) markSupabaseUnreachable();
+    return fallbackReviewsResponse({ filterCategory, priorityCategory, preferredCategory });
   }
 }
 
@@ -133,8 +228,8 @@ export async function POST(request) {
     if (limit.missingIp) return json({ error: "We couldn’t verify this submission. Please try again later." }, 400);
     if (!limit.allowed) return json({ error: "Please wait a little before posting another review." }, 429);
   } catch (error) {
-    console.error("Community review submission is not configured:", error.message);
-    return json({ error: "Reviews are temporarily unavailable. Please try again later." }, 503);
+    console.warn("Community review submission is unavailable:", error.message);
+    return json({ error: "Reviews are temporarily unavailable until Supabase is connected." }, 503);
   }
 
   const { data, error } = await client.from("community_reviews")
@@ -142,7 +237,7 @@ export async function POST(request) {
     .select("id,name,city,category,quote,likes,is_sample,created_at")
     .single();
   if (error) {
-    console.error("Community review could not be saved:", error.message);
+    console.warn("Community review could not be saved:", error.message);
     return json({ error: "We couldn’t save your review. Please try again." }, 500);
   }
   return json({ review: toReview(data) }, 201);

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowUpRight, Layers, Play } from "lucide-react";
 import { useState } from "react";
 import MotionReveal from "./MotionReveal";
@@ -27,39 +28,59 @@ function CampaignTile({ post, index }) {
   }
 
   const FormatIcon = post.format === "Reel" ? Play : Layers;
+  const detailHref = post.slug ? `/work/${post.slug}` : post.href;
+
   return (
     <MotionReveal
-      as="a"
+      as="article"
       className={`campaign-tile campaign-tile--${index + 1}`}
-      href={post.href}
-      target="_blank"
-      rel="noreferrer"
       style={{ "--card-index": index }}
-      aria-label={`${post.title}, ${post.format}. Open original Instagram ${post.format.toLowerCase()}.`}
       onPointerEnter={playVideo}
       onPointerLeave={pauseVideo}
-      onFocus={playVideo}
-      onBlur={pauseVideo}
       delay={(index % 5) * 0.06}
     >
-      <div className="campaign-tile__visual">
-        <Image
-          src={post.image}
-          alt={post.alt}
-          fill
-          sizes="(max-width: 640px) 88vw, (max-width: 1000px) 48vw, 30vw"
-          priority={index === 0}
-          unoptimized
-        />
-        {post.video && (
-          <video className="campaign-tile__video" muted playsInline loop preload="none" aria-hidden="true">
-            <source src={post.video} type="video/mp4" />
-          </video>
-        )}
-        <span className="campaign-tile__format"><FormatIcon aria-hidden="true" /><span className="sr-only">{post.format}</span></span>
-        <span className="campaign-tile__overlay"><span>{post.category} · {post.location}</span><strong>{post.title}</strong><span>Watch on Instagram <ArrowUpRight size={13} /></span></span>
+      <Link
+        className="campaign-tile__link"
+        href={detailHref}
+        aria-label={`${post.title}, ${post.format}. View case study.`}
+      >
+        <div className="campaign-tile__visual">
+          <Image
+            src={post.image}
+            alt={post.alt}
+            fill
+            sizes="(max-width: 640px) 88vw, (max-width: 1000px) 48vw, 30vw"
+            priority={index === 0}
+            unoptimized
+          />
+          {post.video && (
+            <video className="campaign-tile__video" muted playsInline loop preload="none" aria-hidden="true">
+              <source src={post.video} type="video/mp4" />
+            </video>
+          )}
+          <span className="campaign-tile__format"><FormatIcon aria-hidden="true" /><span className="sr-only">{post.format}</span></span>
+          <span className="campaign-tile__overlay">
+            <span>{post.category} · {post.location}</span>
+            <strong>{post.title}</strong>
+            <span>View case study <ArrowUpRight size={13} /></span>
+          </span>
+        </div>
+      </Link>
+      <div className="campaign-tile__caption">
+        <Link href={detailHref}>
+          <strong>{post.title}</strong>
+          <span>{post.category} · {post.location}</span>
+        </Link>
+        <a
+          className="campaign-tile__instagram"
+          href={post.href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open ${post.title} on Instagram`}
+        >
+          Instagram <ArrowUpRight size={12} aria-hidden="true" />
+        </a>
       </div>
-      <span className="campaign-tile__caption"><strong>{post.title}</strong><span>{post.category} · {post.location}</span></span>
     </MotionReveal>
   );
 }
@@ -97,7 +118,7 @@ export default function WorkGrid({ items, compact = false }) {
       )}
       <div className={`campaign-grid${compact ? " campaign-grid--compact" : ""}`}>
         {filteredProjects.length ? filteredProjects.map((post, index) => (
-          <CampaignTile key={post.href} post={post} index={index} />
+          <CampaignTile key={post.slug || post.href} post={post} index={index} />
         )) : (
           <p className="campaign-empty">No projects in this category yet. Try another filter.</p>
         )}

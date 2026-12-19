@@ -1,26 +1,49 @@
 import { NextResponse } from "next/server";
 import { getIndiaCalendarDate } from "../../../lib/dates";
-import { getSupabaseAdmin } from "../../../lib/supabase-admin";
+import {
+  clearSupabaseUnreachable,
+  getSupabaseAdmin,
+  isNetworkFetchError,
+  isSupabaseRecentlyUnreachable,
+  markSupabaseUnreachable
+} from "../../../lib/supabase-admin";
 
 export const runtime = "nodejs";
 
+function emptyEventsResponse({ page, pageSize, view }) {
+  return NextResponse.json({
+    events: [],
+    page,
+    pageSize,
+    total: 0,
+    totalPages: 0,
+    view,
+    unavailable: true
+  }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function GET(request) {
+  const searchParams = new URL(request.url).searchParams;
+  const view = searchParams.get("view") || "upcoming";
+  const rawPage = searchParams.get("page") || "1";
+  const page = Number(rawPage);
+  if (!["upcoming", "archive"].includes(view)) {
+    return NextResponse.json({ error: "View must be upcoming or archive." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!Number.isSafeInteger(page) || page < 1) {
+    return NextResponse.json({ error: "Page must be a positive integer." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+  const pageSize = 20;
+  const from = (page - 1) * pageSize;
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(from + pageSize - 1)) {
+    return NextResponse.json({ error: "Page is out of range." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (isSupabaseRecentlyUnreachable()) {
+    return emptyEventsResponse({ page, pageSize, view });
+  }
+
   try {
-    const searchParams = new URL(request.url).searchParams;
-    const view = searchParams.get("view") || "upcoming";
-    const rawPage = searchParams.get("page") || "1";
-    const page = Number(rawPage);
-    if (!["upcoming", "archive"].includes(view)) {
-      return NextResponse.json({ error: "View must be upcoming or archive." }, { status: 400, headers: { "Cache-Control": "no-store" } });
-    }
-    if (!Number.isSafeInteger(page) || page < 1) {
-      return NextResponse.json({ error: "Page must be a positive integer." }, { status: 400, headers: { "Cache-Control": "no-store" } });
-    }
-    const pageSize = 20;
-    const from = (page - 1) * pageSize;
-    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(from + pageSize - 1)) {
-      return NextResponse.json({ error: "Page is out of range." }, { status: 400, headers: { "Cache-Control": "no-store" } });
-    }
     const client = getSupabaseAdmin();
     const today = getIndiaCalendarDate();
     let query = client.from("events")
@@ -31,9 +54,16 @@ export async function GET(request) {
       .order("date", { ascending: view === "upcoming" })
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
-    if (error) throw new Error(`Public event list failed: ${error.message}`);
+    if (error) {
+      if (isNetworkFetchError(error)) {
+        markSupabaseUnreachable();
+        return emptyEventsResponse({ page, pageSize, view });
+      }
+      throw new Error(`Public event list failed: ${error.message}`);
+    }
+    clearSupabaseUnreachable();
     return NextResponse.json({
-      events: data,
+      events: data || [],
       page,
       pageSize,
       total: count || 0,
@@ -41,7 +71,11 @@ export async function GET(request) {
       view
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("Public event listing failed:", error.message);
-    return NextResponse.json({ error: "Events are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    if (isNetworkFetchError(error) || String(error?.message || "").includes("must be configured")) {
+      if (isNetworkFetchError(error)) markSupabaseUnreachable();
+      return emptyEventsResponse({ page, pageSize, view });
+    }
+    console.warn("Public event listing unavailable:", error.message);
+    return emptyEventsResponse({ page, pageSize, view });
   }
 }

@@ -6,7 +6,7 @@ export default function AudiencePathways() {
   return (
     <section className="audience-pathways section-pad" aria-label="Ways to work with Bardapure">
       <MotionReveal className="audience-pathways__item">
-        <Link href="/contact" className="audience-pathways__card">
+        <Link href="/contact?category=Brand+partnership" className="audience-pathways__card">
           <Tag size={19} aria-hidden="true" />
           <span className="eyebrow">For brands</span>
           <strong>Looking for<br />the right people?</strong>
@@ -14,7 +14,7 @@ export default function AudiencePathways() {
         </Link>
       </MotionReveal>
       <MotionReveal className="audience-pathways__item" delay={0.12}>
-        <Link href="/contact" className="audience-pathways__card">
+        <Link href="/contact?category=Campus+partnership" className="audience-pathways__card">
           <Building2 size={19} aria-hidden="true" />
           <span className="eyebrow">For colleges</span>
           <strong>Let’s bring<br />campus to life.</strong>

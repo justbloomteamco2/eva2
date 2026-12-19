@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import EventsBoard from "./EventsBoard";
 
@@ -12,6 +12,9 @@ export default function UpcomingEvents({ compact = false, archived = false }) {
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState("loading");
   const [retryCount, setRetryCount] = useState(0);
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [cityFilter, setCityFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -36,6 +39,26 @@ export default function UpcomingEvents({ compact = false, archived = false }) {
     return () => { active = false; };
   }, [archived, page, retryCount]);
 
+  const cities = useMemo(() => {
+    return Array.from(new Set(events.map((event) => event.city).filter(Boolean))).sort();
+  }, [events]);
+
+  const filteredEvents = useMemo(() => {
+    if (compact) return events.slice(0, 2);
+    const needle = searchQuery.trim().toLowerCase();
+    return events.filter((event) => {
+      if (typeFilter !== "all" && event.registration_type !== typeFilter) return false;
+      if (cityFilter !== "all" && event.city !== cityFilter) return false;
+      if (needle) {
+        const haystack = `${event.title} ${event.city} ${event.description}`.toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [cityFilter, compact, events, searchQuery, typeFilter]);
+
+  const hasActiveFilter = typeFilter !== "all" || cityFilter !== "all" || searchQuery.trim().length > 0;
+
   if (status === "loading") {
     return (
       <div className="events-empty events-empty--loading" role="status">
@@ -58,12 +81,78 @@ export default function UpcomingEvents({ compact = false, archived = false }) {
       </div>
     );
   }
+
   return (
     <>
+      {!compact && events.length > 0 && (
+        <div className="events-toolbar" role="region" aria-label="Filter events">
+          <div className="events-toolbar__pills" role="group" aria-label="Filter by entry type">
+            {[
+              ["all", "All events"],
+              ["free", "Free entry"],
+              ["paid", "Paid registration"]
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={typeFilter === value ? "is-active" : undefined}
+                aria-pressed={typeFilter === value}
+                onClick={() => setTypeFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="events-toolbar__controls">
+            {cities.length > 1 && (
+              <select
+                aria-label="Filter by city"
+                value={cityFilter}
+                onChange={(event) => setCityFilter(event.target.value)}
+              >
+                <option value="all">All cities</option>
+                {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+              </select>
+            )}
+            <label className="events-toolbar__search">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search title or city"
+                aria-label="Search events"
+              />
+            </label>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                className="events-toolbar__reset"
+                onClick={() => {
+                  setTypeFilter("all");
+                  setCityFilter("all");
+                  setSearchQuery("");
+                }}
+              >
+                <X size={13} aria-hidden="true" /> Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {!compact && events.length > 0 && (
+        <p className="campaign-results" role="status" aria-live="polite">
+          Showing {filteredEvents.length} of {events.length} {archived ? "past" : "upcoming"} {events.length === 1 ? "event" : "events"}
+        </p>
+      )}
       <EventsBoard
-        events={compact ? events.slice(0, 2) : events}
-        emptyTitle={archived ? <>The archive is<br /><em>just getting started.</em></> : undefined}
-        emptyMessage={archived ? "Past events will live here after their dates have passed." : undefined}
+        events={filteredEvents}
+        emptyTitle={hasActiveFilter
+          ? <>No matching<br /><em>events found.</em></>
+          : archived ? <>The archive is<br /><em>just getting started.</em></> : undefined}
+        emptyMessage={hasActiveFilter
+          ? "Try clearing your filters or searching for another city."
+          : archived ? "Past events will live here after their dates have passed." : undefined}
       />
       {compact && total > 2 && <Link className="text-link events-see-all" href="/events">All upcoming events <ArrowUpRight size={15} /></Link>}
       {!compact && totalPages > 1 && (
