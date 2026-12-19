@@ -52,7 +52,7 @@ test("mapPortfolioRow normalizes valid rows and guards unsafe media links", () =
     deliverables: ["Reels", "Coverage", ""]
   });
   assert.equal(mapped.slug, "sample-campaign");
-  assert.equal(mapped.image, "/images/instagram/royal-enfield-flying-flea-ride.jpg");
+  assert.equal(mapped.image, "/images/instagram/flying-flea-ride-reel.jpg");
   assert.deepEqual(mapped.deliverables, ["Reels", "Coverage"]);
   assert.equal(mapPortfolioRow({ title: "No slug" }), null);
 });

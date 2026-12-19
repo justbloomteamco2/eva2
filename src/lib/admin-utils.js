@@ -65,7 +65,7 @@ export function mapPortfolioRow(row) {
     location: row.location || "India",
     year: row.year || "",
     format: row.format === "Post" ? "Post" : "Reel",
-    image: isSafeAssetPathOrHttpsUrl(row.image_url) ? row.image_url : "/images/instagram/royal-enfield-flying-flea-ride.jpg",
+    image: isSafeAssetPathOrHttpsUrl(row.image_url) ? row.image_url : "/images/instagram/flying-flea-ride-reel.jpg",
     video: row.video_url && isSafeAssetPathOrHttpsUrl(row.video_url) ? row.video_url : "",
     alt: row.alt_text || `${row.title} campaign visual`,
     href: isSafeHttpUrl(row.instagram_url) ? row.instagram_url : "https://www.instagram.com/bardapure_production_official/",

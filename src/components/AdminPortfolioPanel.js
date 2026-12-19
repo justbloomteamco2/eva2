@@ -10,7 +10,7 @@ const emptyPortfolio = {
   location: "Bidar",
   year: "2026",
   format: "Reel",
-  image_url: "/images/instagram/royal-enfield-flying-flea-ride.jpg",
+  image_url: "/images/instagram/flying-flea-ride-reel.jpg",
   video_url: "",
   alt_text: "",
   instagram_url: "",
